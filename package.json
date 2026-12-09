@@ -1,0 +1,11 @@
+{
+  "name": "headlines-news-collector",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "collect": "node scripts/collect.mjs",
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build"
+  },
+  "engines": { "node": ">=20" }
+}
