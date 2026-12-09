@@ -84,7 +84,7 @@ grant select on public.news_sources, public.news_articles, public.news_article_s
 grant select, insert, update, delete on public.news_sources, public.news_articles, public.news_article_sources, public.scraping_logs, public.app_settings to service_role;
 
 insert into public.news_sources(name, feed_url, site_url, enabled) values
- ('PIB', 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1', 'https://www.pib.gov.in/', true),
+ ('PIB', 'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=1&reg=1', 'https://www.pib.gov.in/', true),
  ('The Indian Express – India', 'https://indianexpress.com/section/india/feed/', 'https://indianexpress.com/', false),
  ('The Indian Express – Explained', 'https://indianexpress.com/section/explained/feed/', 'https://indianexpress.com/', false),
  ('BBC News – World', 'https://feeds.bbci.co.uk/news/world/rss.xml', 'https://www.bbc.com/news', false),

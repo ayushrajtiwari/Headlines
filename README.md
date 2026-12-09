@@ -14,7 +14,7 @@ Server-side Supabase credentials and GitHub/Vercel deployment configuration are 
 
 ## 1. Create the Supabase tables
 
-In Supabase, open **SQL Editor**, paste and run [`supabase/migrations/202612080001_initial.sql`](supabase/migrations/202612080001_initial.sql). It creates `news_sources`, `news_articles`, `scraping_logs` and `app_settings`, enables RLS, and seeds initial RSS feeds. It is safe to run again for the included tables and sources.
+In Supabase, open **SQL Editor** and run the SQL migration files in timestamp order. Start with [`supabase/migrations/202612080001_initial.sql`](supabase/migrations/202612080001_initial.sql) to create the tables and seed RSS feeds, then run [`supabase/migrations/202612090001_fix_pib_feed_url.sql`](supabase/migrations/202612090001_fix_pib_feed_url.sql) to correct the PIB feed URL for existing installations.
 
 The SQL editor must be run by a project owner. The collector uses the service-role key on the server and GitHub Actions only; never put that key in `frontend/.env.local` or a `VITE_` variable.
 
