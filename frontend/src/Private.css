@@ -1,0 +1,15 @@
+.auth-screen { display:grid; min-height:100vh; place-items:center; padding:24px; background:#f4f6f9; }
+.auth-card { display:grid; gap:12px; width:min(420px,100%); padding:32px; border:1px solid #e3e9ef; border-radius:12px; background:#fff; box-shadow:0 16px 50px #14263d12; }
+.auth-brand { margin:0; color:#203249; }
+.auth-card h1 { margin:0; color:#203249; font-family:'Playfair Display',Georgia,serif; font-size:30px; }
+.auth-description,.auth-card small { margin:0; color:#718095; font-size:12px; line-height:1.6; }
+.auth-card label { display:grid; gap:6px; color:#65768a; font-size:11px; }
+.auth-card input { height:40px; padding:0 11px; border:1px solid #dfe5eb; border-radius:5px; background:white; }
+.auth-card .primary-button { min-height:40px; }
+.briefing-card { margin:0 0 20px; padding:22px 24px; border:1px solid #e7ebf0; border-left:3px solid #d7a251; border-radius:8px; background:#fff; }
+.briefing-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.briefing-heading h2 { margin:0; color:#26394f; font-family:'Playfair Display',Georgia,serif; font-size:21px; }
+.briefing-copy { margin-top:14px; color:#465a70; font-size:13px; line-height:1.8; white-space:pre-wrap; }
+.briefing-source-note { margin:14px 0 0; color:#8793a3; font-size:10px; }
+.briefing-error { margin:0; color:#a75159; font-size:11px; line-height:1.6; }
+@media (max-width:700px) { .auth-card { padding:24px 19px; }.briefing-card { padding:17px 14px; } }

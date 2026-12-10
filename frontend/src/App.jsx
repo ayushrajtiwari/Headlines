@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { adminRequest, hasDatabaseConfig, loadArticles, loadSources, loadStatus, triggerCollection } from "./services/news";
+import { adminRequest, generateDailyBriefing, hasDatabaseConfig, loadArticles, loadSources, loadStatus, restoreSession, signIn, signOut, triggerCollection } from "./services/news";
 import "./App.css";
+import "./Private.css";
 
 const CATEGORIES = ["Polity and Governance", "International Relations", "Economy", "Science and Technology", "Environment and Ecology", "Geography", "History and Culture", "Internal Security", "Social Issues", "Government Schemes", "Infrastructure", "Bihar Special", "Miscellaneous"];
 const INTERVALS = [[15, "15 minutes"], [30, "30 minutes"], [60, "1 hour"], [180, "3 hours"], [360, "6 hours"], [720, "12 hours"], [1440, "24 hours"]];
@@ -11,6 +12,8 @@ const relativeDate = (date) => {
 };
 
 function App() {
+  const [session, setSession] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [articles, setArticles] = useState([]);
   const [sources, setSources] = useState([]);
   const [status, setStatus] = useState(null);
@@ -26,6 +29,9 @@ function App() {
   const [saved, setSaved] = useState(() => JSON.parse(localStorage.getItem("headlines:saved") || "[]"));
   const [adminOpen, setAdminOpen] = useState(false);
   const [currentTime, setCurrentTime] = useState(() => Date.now());
+  const [briefing, setBriefing] = useState("");
+  const [briefingBusy, setBriefingBusy] = useState(false);
+  const [briefingError, setBriefingError] = useState("");
 
   const refreshStatus = useCallback(async () => {
     try { setStatus(await loadStatus()); } catch (e) { setError(e.message); }
@@ -33,13 +39,21 @@ function App() {
 
   useEffect(() => {
     let active = true;
-    loadSources().then((rows) => { if (active) setSources(rows); }).catch((e) => { if (active) setError(e.message); });
-    loadStatus().then((data) => { if (active) setStatus(data); }).catch((e) => { if (active) setError(e.message); });
-    const clock = setInterval(() => setCurrentTime(Date.now()), 60_000);
-    return () => { active = false; clearInterval(clock); };
+    restoreSession().then((value) => { if (active) setSession(value); }).finally(() => { if (active) setAuthLoading(false); });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
+    if (!session) return undefined;
+    let active = true;
+    loadSources().then((rows) => { if (active) setSources(rows); }).catch((e) => { if (active) setError(e.message); });
+    loadStatus().then((data) => { if (active) setStatus(data); }).catch(() => {});
+    const clock = setInterval(() => setCurrentTime(Date.now()), 60_000);
+    return () => { active = false; clearInterval(clock); };
+  }, [session]);
+
+  useEffect(() => {
+    if (!session) return undefined;
     let active = true;
     const timer = setTimeout(async () => {
       setLoading(true);
@@ -50,7 +64,7 @@ function App() {
       finally { if (active) setLoading(false); }
     }, 220);
     return () => { active = false; clearTimeout(timer); };
-  }, [category, exam, source, search, publishedFrom, publishedTo, showSaved, saved]);
+  }, [session, category, exam, source, search, publishedFrom, publishedTo, showSaved, saved]);
 
   const relevantCount = useMemo(() => articles.filter((article) => (article.exam_relevance || []).some((item) => item.startsWith("UPSC"))).length, [articles]);
   const biharCount = useMemo(() => articles.filter((article) => (article.categories || []).includes("Bihar Special")).length, [articles]);
@@ -61,6 +75,18 @@ function App() {
     setSaved(next);
     localStorage.setItem("headlines:saved", JSON.stringify(next));
   }
+
+  async function createBriefing() {
+    setBriefingBusy(true); setBriefingError(""); setBriefing("");
+    try {
+      if (!articles.length) throw new Error("There are no headlines to brief yet. Run the news collector first.");
+      setBriefing(await generateDailyBriefing(articles.slice(0, 40)));
+    } catch (e) { setBriefingError(e.message); }
+    finally { setBriefingBusy(false); }
+  }
+
+  if (authLoading) return <div className="auth-screen"><p>Opening your private Headlines dashboard…</p></div>;
+  if (!session) return <SignIn onSignedIn={setSession} configured={hasDatabaseConfig()} />;
 
   return (
     <div className="app-shell">
@@ -86,8 +112,10 @@ function App() {
       <main id="top" className="main-content">
         <header className="topbar">
           <div><p className="top-kicker">YOUR DAILY BRIEFING</p><h1>Current Affairs Dashboard</h1><p className="top-subtitle">Important developments, explained for your examination.</p></div>
-          <div className="top-actions"><span className="exam-pill">UPSC <i>+</i> BPSC</span><button className="admin-button" onClick={() => setAdminOpen(true)}>⚙ <span>Manage sources</span></button></div>
+          <div className="top-actions"><span className="exam-pill">UPSC <i>+</i> BPSC</span><button className="admin-button" onClick={createBriefing} disabled={briefingBusy}>{briefingBusy ? "Preparing…" : "✦ Daily briefing"}</button><button className="admin-button" onClick={() => setAdminOpen(true)}>⚙ <span>Manage sources</span></button><button className="admin-button" onClick={async () => { await signOut(); setSession(null); setArticles([]); setSources([]); }}>Sign out</button></div>
         </header>
+
+        {(briefingError || briefing) && <section className="briefing-card" aria-live="polite"><div className="briefing-heading"><div><p className="top-kicker">LOCAL AI · UPSC + BPSC</p><h2>Today’s study briefing</h2></div><button className="close-button" onClick={() => { setBriefing(""); setBriefingError(""); }} aria-label="Close briefing">×</button></div>{briefingError ? <p className="briefing-error">{briefingError}</p> : <><div className="briefing-copy">{briefing}</div><p className="briefing-source-note">Prepared on this computer from the headlines below. Open the source links to verify details.</p></>}</section>}
 
         <section className="welcome-card">
           <div className="welcome-copy"><p className="eyebrow">CIVIL SERVICES PREPARATION</p><h2>Stay informed.<br /><em>Stay ahead.</em></h2><p>Curated current affairs from trusted news sources, organized for your preparation.</p></div>
@@ -167,6 +195,22 @@ function AdminPanel({ close, onUpdated }) {
     </>}
     {message && <p className="admin-message" role="status">{message}</p>}
   </section></div>;
+}
+
+function SignIn({ onSignedIn, configured }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault(); setBusy(true); setMessage("");
+    try { onSignedIn(await signIn(email, password)); }
+    catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
+
+  return <main className="auth-screen"><form className="auth-card" onSubmit={submit}><a className="brand auth-brand" href="#top">HEADLINES<span>.</span></a><p className="top-kicker">PRIVATE STUDY DASHBOARD</p><h1>Sign in</h1><p className="auth-description">This dashboard is for your personal use. Sign in with the account you created in Supabase.</p>{!configured && <p className="briefing-error">Set the Supabase URL and public key in <code>frontend/.env.local</code>, then restart Vite.</p>}<label>Email<input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required /></label><label>Password<input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label><button className="primary-button" disabled={busy || !configured}>{busy ? "Signing in…" : "Sign in"}</button>{message && <p className="briefing-error" role="alert">{message}</p>}<small>Account creation is disabled in this app. Create your one personal user in Supabase first.</small></form></main>;
 }
 
 export default App;
